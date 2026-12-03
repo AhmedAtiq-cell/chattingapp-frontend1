@@ -1,6 +1,24 @@
 import { useEffect, useRef, useState } from "react";
+import useGroupCall from "../hooks/useGroupCall";
+import CallView, { PhoneIcon, VideoIcon } from "./CallView";
 
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+
+// Distinct colours for other people's names in a group
+const NAME_COLORS = [
+  "#1f7aec", "#e542a3", "#c4620b", "#06a05c",
+  "#8b5cf6", "#d9534f", "#0891b2", "#a16207",
+];
+
+function colorFor(name = "") {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return NAME_COLORS[Math.abs(hash) % NAME_COLORS.length];
+}
+
+function formatTime(date) {
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
 
 function MessageBody({ msg }) {
   const type = msg.type || "text";
@@ -13,7 +31,6 @@ function MessageBody({ msg }) {
           alt={msg.text || "Shared image"}
           className="chat-media chat-image"
         />
-        {msg.text ? <span className="chat-media-caption">{msg.text}</span> : null}
       </div>
     );
   }
@@ -22,24 +39,63 @@ function MessageBody({ msg }) {
     return (
       <div className="chat-media-wrap">
         <video src={msg.data} controls className="chat-media chat-video" />
-        {msg.text ? <span className="chat-media-caption">{msg.text}</span> : null}
       </div>
     );
   }
 
-  return <span>{msg.text}</span>;
+  return <span className="chat-text">{msg.text}</span>;
 }
+
+const AttachIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M16.5 6.75v9.75a4.5 4.5 0 0 1-9 0V5.25a3 3 0 0 1 6 0v10.5a1.5 1.5 0 0 1-3 0V6.75H9.75v9a3 3 0 0 0 6 0V5.25a4.5 4.5 0 0 0-9 0V16.5a6 6 0 0 0 12 0V6.75H16.5z"
+    />
+  </svg>
+);
+
+const SendIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path fill="currentColor" d="M1.1 21.8 23 12 1.1 2.2 1 9.8l15.7 2.2L1 14.2z" />
+  </svg>
+);
+
+const BackIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" />
+  </svg>
+);
 
 const ChatRoom = ({ username, room, socket, onLeave }) => {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const fileInputRef = useRef(null);
+  const bottomRef = useRef(null);
+
+  const call = useGroupCall(socket, room);
+
+  // Join the group on the server (and again after any reconnect)
+  useEffect(() => {
+    if (!socket) return;
+    const join = () => {
+      socket.emit("join", room);
+      socket.emit("call:query", { room });
+    };
+    if (socket.connected) join();
+    socket.on("connect", join);
+    return () => {
+      socket.off("connect", join);
+      socket.emit("leave", room);
+    };
+  }, [socket, room]);
 
   useEffect(() => {
     if (!socket) return;
 
     const onMessage = (msg) => {
-      setMessages((prev) => [...prev, msg]);
+      // stamp the time the message arrived so we can show it in the bubble
+      setMessages((prev) => [...prev, { ...msg, _time: new Date() }]);
     };
 
     socket.on("message", onMessage);
@@ -47,6 +103,11 @@ const ChatRoom = ({ username, room, socket, onLeave }) => {
       socket.off("message", onMessage);
     };
   }, [socket]);
+
+  // always scroll to the newest message
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const emitPacket = (packet) => {
     socket.emit("send", packet);
@@ -99,22 +160,101 @@ const ChatRoom = ({ username, room, socket, onLeave }) => {
   return (
     <div className="chatroom-container">
       <div className="chatroom-header">
-        <h2>Room: {room}</h2>
-        <button className="leave-btn" onClick={onLeave}>
-          Leave
+        <button className="leave-btn" onClick={onLeave} title="Leave group" aria-label="Leave group">
+          <BackIcon />
         </button>
-      </div>
-      <div className="chat-messages">
-        {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            className={`chat-message${msg.username === username ? " own" : ""}`}
+        <div className="header-avatar">{room.charAt(0).toUpperCase()}</div>
+        <div className="header-info">
+          <h2>{room}</h2>
+          <span>Chatting as {username}</span>
+        </div>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="call-btn"
+            title="Start a voice call"
+            aria-label="Start a voice call"
+            disabled={call.inCall || call.starting}
+            onClick={() => call.start("audio")}
           >
-            <span className="chat-username">{msg.username}:</span>{" "}
-            <MessageBody msg={msg} />
-          </div>
-        ))}
+            <PhoneIcon size={22} />
+          </button>
+          <button
+            type="button"
+            className="call-btn"
+            title="Start a video call"
+            aria-label="Start a video call"
+            disabled={call.inCall || call.starting}
+            onClick={() => call.start("video")}
+          >
+            <VideoIcon size={22} />
+          </button>
+        </div>
       </div>
+
+      {!call.inCall && call.participants.length > 0 && (
+        <div className="call-banner">
+          <span className="call-banner-text">
+            Call in progress ·{" "}
+            {call.participants.map((p) => p.username).join(", ")}
+          </span>
+          <button
+            type="button"
+            disabled={call.starting}
+            onClick={() => call.start("audio")}
+          >
+            Join voice
+          </button>
+          <button
+            type="button"
+            disabled={call.starting}
+            onClick={() => call.start("video")}
+          >
+            Join video
+          </button>
+        </div>
+      )}
+
+      {!call.inCall && call.error && (
+        <div className="call-error" onClick={call.clearError}>
+          {call.error}
+        </div>
+      )}
+
+      {call.inCall && <CallView call={call} room={room} selfId={socket?.id} />}
+
+      <div className="chat-messages">
+        {messages.map((msg, idx) => {
+          const own = msg.username === username;
+          const prev = messages[idx - 1];
+          const firstInGroup = !prev || prev.username !== msg.username;
+          const isMedia = (msg.type === "image" || msg.type === "video") && msg.data;
+
+          return (
+            <div
+              key={idx}
+              className={
+                "chat-message" +
+                (own ? " own" : "") +
+                (firstInGroup ? " tail" : "") +
+                (isMedia ? " media" : "")
+              }
+            >
+              {!own && firstInGroup && (
+                <span className="chat-username" style={{ color: colorFor(msg.username) }}>
+                  {msg.username}
+                </span>
+              )}
+              <MessageBody msg={msg} />
+              <span className="chat-meta">
+                {formatTime(msg._time)}
+              </span>
+            </div>
+          );
+        })}
+        <div ref={bottomRef} />
+      </div>
+
       <form className="chat-input-form" onSubmit={handleSend}>
         <input
           ref={fileInputRef}
@@ -131,16 +271,18 @@ const ChatRoom = ({ username, room, socket, onLeave }) => {
           title="Send image or video"
           onClick={() => fileInputRef.current?.click()}
         >
-          📎
+          <AttachIcon />
         </button>
         <input
           type="text"
-          placeholder="Type a message..."
+          placeholder="Type a message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           autoFocus
         />
-        <button type="submit">Send</button>
+        <button type="submit" className="send-btn" title="Send" aria-label="Send">
+          <SendIcon />
+        </button>
       </form>
     </div>
   );
