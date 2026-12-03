@@ -14,41 +14,97 @@ const LogoIcon = ({ size = 34 }) => (
 
 const FEATURES = [
   { icon: "👥", title: "Group chats", text: "Create or join a group with just a name." },
-  { icon: "🖼️", title: "Photos & videos", text: "Share images and videos up to 5 MB." },
-  { icon: "📞", title: "Voice & video calls", text: "Hop on a call with your group in one tap." },
+  { icon: "⚡", title: "Instant messages", text: "Messages appear live for everyone, no refresh needed." },
+  { icon: "🖼️", title: "Photos & videos", text: "Share images and videos up to 5 MB right in the chat." },
+  { icon: "📞", title: "Voice & video calls", text: "Hop on a call with your whole group in one tap." },
+  { icon: "🔒", title: "Secure accounts", text: "Hashed passwords and token-based login keep you safe." },
+  { icon: "📱", title: "Works everywhere", text: "A clean layout for phones, tablets and desktops." },
 ];
 
 export function WelcomeScreen({ onLogin, onSignup }) {
   return (
     <div className="join-page">
-      <div className="join-group-container welcome-card">
-        <div className="join-logo">
-          <LogoIcon />
-        </div>
-        <h1 className="welcome-title">Hey, welcome to Talkie!</h1>
-        <p className="join-subtitle">
-          Fun, fast group chats. Talk with your friends, classmates or team, all in one place.
-        </p>
+      <div className="welcome-layout">
+        {/* Left: what Talkie offers */}
+        <section className="welcome-hero">
+          <div className="hero-brand">
+            <span className="hero-logo">
+              <LogoIcon size={26} />
+            </span>
+            <span className="hero-name">Talkie</span>
+          </div>
+          <h1 className="hero-title">Talk with your whole group, all in one place.</h1>
+          <p className="hero-text">
+            Fun, fast group chats with photos, videos and calls built right in.
+          </p>
 
-        <ul className="welcome-features">
-          {FEATURES.map((f) => (
-            <li key={f.title}>
-              <span className="feature-icon">{f.icon}</span>
-              <span className="feature-text">
-                <strong>{f.title}</strong>
-                <small>{f.text}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
+          <ul className="feature-grid">
+            {FEATURES.map((f) => (
+              <li key={f.title} className="feature-item">
+                <span className="feature-icon">{f.icon}</span>
+                <span className="feature-text">
+                  <strong>{f.title}</strong>
+                  <small>{f.text}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <button type="button" className="primary-btn" onClick={onSignup}>
-          Create account
-        </button>
-        <button type="button" className="secondary-btn" onClick={onLogin}>
-          Log in
-        </button>
+        {/* Right: login / sign up */}
+        <section className="join-group-container welcome-card">
+          <div className="join-logo">
+            <LogoIcon />
+          </div>
+          <h2>Get started</h2>
+          <p className="join-subtitle">
+            Create an account or log in to start chatting with your groups.
+          </p>
+          <button type="button" className="primary-btn" onClick={onSignup}>
+            Create account
+          </button>
+          <button type="button" className="secondary-btn" onClick={onLogin}>
+            Log in
+          </button>
+        </section>
       </div>
+    </div>
+  );
+}
+
+const EyeIcon = ({ off }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M12 5c-5 0-9.3 3.1-11 7 1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
+    />
+    {off && (
+      <path d="M4 4l16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    )}
+  </svg>
+);
+
+function PasswordInput({ value, onChange, placeholder, autoComplete, visible, onToggle }) {
+  return (
+    <div className="password-field">
+      <input
+        type={visible ? "text" : "password"}
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        autoComplete={autoComplete}
+        required
+      />
+      <button
+        type="button"
+        className="password-toggle"
+        onClick={onToggle}
+        title={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+      >
+        <EyeIcon off={visible} />
+      </button>
     </div>
   );
 }
@@ -61,6 +117,7 @@ export function AuthScreen({ mode, onSubmit, onSwitch, onBack }) {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -117,22 +174,22 @@ export function AuthScreen({ mode, onSubmit, onSwitch, onBack }) {
               required
             />
           )}
-          <input
-            type="password"
+          <PasswordInput
             placeholder={isSignup ? "Password (min 8 characters)" : "Password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={isSignup ? "new-password" : "current-password"}
-            required
+            visible={showPassword}
+            onToggle={() => setShowPassword((v) => !v)}
           />
           {isSignup && (
-            <input
-              type="password"
+            <PasswordInput
               placeholder="Confirm password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               autoComplete="new-password"
-              required
+              visible={showPassword}
+              onToggle={() => setShowPassword((v) => !v)}
             />
           )}
 

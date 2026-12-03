@@ -749,3 +749,158 @@ html, body, #root {
 .call-ctl.hangup svg {
   transform: rotate(135deg);
 }
+
+
+/* ---------- Welcome page: features left, login / sign up right ---------- */
+.welcome-layout {
+  width: 100%;
+  max-width: 1040px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 3rem;
+  align-items: center;
+}
+
+.welcome-hero {
+  text-align: left;
+}
+
+.hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.5rem;
+}
+
+.hero-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: var(--tk-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(108, 77, 246, 0.35);
+  transform: rotate(-6deg);
+}
+
+.hero-name {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--tk-primary);
+  letter-spacing: -0.4px;
+}
+
+.hero-title {
+  margin: 0 0 0.6rem;
+  font-size: 2.4rem;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  color: var(--tk-text);
+}
+
+.hero-text {
+  margin: 0 0 1.75rem;
+  max-width: 460px;
+  color: var(--tk-muted);
+  font-size: 1.05rem;
+}
+
+.feature-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.8rem;
+}
+
+.feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.85rem 0.95rem;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--tk-border);
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(82, 55, 217, 0.07);
+}
+
+.feature-item .feature-icon {
+  background: var(--tk-primary-soft);
+  box-shadow: none;
+}
+
+.welcome-layout .welcome-card {
+  margin: 0;
+  max-width: 400px;
+  justify-self: center;
+}
+
+@media (max-width: 880px) {
+  .welcome-layout {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  /* on small screens show the login card first, features underneath */
+  .welcome-layout .welcome-card {
+    order: -1;
+    max-width: 440px;
+  }
+
+  .hero-title {
+    font-size: 1.8rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ---------- Show / hide password ---------- */
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 3rem;
+}
+
+/* these selectors are deliberately specific so the form's gradient button style doesn't apply */
+.join-group-form .password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tk-muted);
+  box-shadow: none;
+  transition: background 0.2s, color 0.2s;
+}
+
+.join-group-form .password-toggle:hover {
+  background: var(--tk-primary-soft);
+  color: var(--tk-primary);
+  transform: translateY(-50%);
+  box-shadow: none;
+}
+
+.join-group-form .password-toggle:active {
+  transform: translateY(-50%);
+}
