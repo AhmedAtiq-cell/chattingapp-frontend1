@@ -66,6 +66,14 @@ const BackIcon = () => (
     <path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" />
   </svg>
 );
+// Merge messages by id so history + live messages never duplicate, oldest first
+function mergeMessages(prev, incoming) {
+  const byId = new Map(prev.map((m) => [m.id, m]));
+  for (const m of incoming) {
+    byId.set(m.id, { ...m, _time: new Date(m.createdAt) });
+  }
+  return [...byId.values()].sort((a, b) => a._time - b._time);
+}
 
 const ChatRoom = ({ username, room, socket, onLeave }) => {
   const [message, setMessage] = useState("");
@@ -89,20 +97,27 @@ const ChatRoom = ({ username, room, socket, onLeave }) => {
       socket.emit("leave", room);
     };
   }, [socket, room]);
-
   useEffect(() => {
     if (!socket) return;
 
     const onMessage = (msg) => {
-      // stamp the time the message arrived so we can show it in the bubble
-      setMessages((prev) => [...prev, { ...msg, _time: new Date() }]);
+      if (msg.room !== room) return;
+      setMessages((prev) => mergeMessages(prev, [msg]));
+    };
+
+    // Saved messages the server sends when we join (from Redis + MongoDB)
+    const onHistory = (data) => {
+      if (data.room !== room) return;
+      setMessages((prev) => mergeMessages(prev, data.messages || []));
     };
 
     socket.on("message", onMessage);
+    socket.on("history", onHistory);
     return () => {
       socket.off("message", onMessage);
+      socket.off("history", onHistory);
     };
-  }, [socket]);
+  }, [socket, room]);
 
   // always scroll to the newest message
   useEffect(() => {
@@ -232,7 +247,7 @@ const ChatRoom = ({ username, room, socket, onLeave }) => {
 
           return (
             <div
-              key={idx}
+              key={msg.id || idx}
               className={
                 "chat-message" +
                 (own ? " own" : "") +
